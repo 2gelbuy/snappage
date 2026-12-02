@@ -97,6 +97,7 @@ function setLoading() {
   captureBtn.setAttribute("aria-disabled", "true");
   progressContainer.classList.add("visible");
   progressFill.style.width = "0%";
+  progressContainer.setAttribute("aria-valuenow", "0");
   progressText.textContent = "Capturing...";
   progressPct.textContent = "";
   hideStatus();
@@ -115,9 +116,9 @@ function setSuccess(filename: string) {
   statusEl.className = "status visible success";
   statusEl.innerHTML = `
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.5 3.5 6.5-8"/></svg>
-    <span class="status-text">Saved to Downloads!</span>
+    <span class="status-text">Saved: ${esc(filename)}</span>
   `;
-  quickActions.style.display = "none";
+  quickActions.style.display = "flex";
   setTimeout(hideStatus, 4000);
 
   // Review prompt after 5 captures
@@ -276,6 +277,18 @@ actionCopy.addEventListener("click", async () => {
 actionOpen.addEventListener("click", () =>
   chrome.downloads.showDefaultFolder(),
 );
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type !== "CAPTURE_PROGRESS") return;
+  const total = Number(message.total) || 100;
+  const current = Number(message.current) || 0;
+  const pct = Math.max(0, Math.min(100, Math.round((current / total) * 100)));
+  progressContainer.classList.add("visible");
+  progressFill.style.width = `${pct}%`;
+  progressContainer.setAttribute("aria-valuenow", String(pct));
+  progressText.textContent = typeof message.text === "string" ? message.text : "Capturing...";
+  progressPct.textContent = `${pct}%`;
+});
 
 // === Init ===
 captureBtn.addEventListener("click", startCapture);

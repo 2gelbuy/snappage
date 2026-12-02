@@ -5,6 +5,9 @@ import { MAX_PAGE_HEIGHT, MAX_CAPTURE_TILES } from "../utils/constants";
 // GoFullPage-style overlap: prevents gaps from subpixel/rounding errors
 const SCROLL_PAD = 200;
 const CAPTURE_WAIT = 350;
+const MIN_CAPTURE_INTERVAL_MS = 600;
+
+let lastCaptureVisibleTabAt = 0;
 
 export default defineBackground(() => {
   // Set uninstall URL for feedback collection
@@ -46,6 +49,7 @@ export default defineBackground(() => {
     quality: number;
     outputFormat?: string;
   }): Promise<{ type: string; [key: string]: unknown }> {
+    const quality = clampQuality(msg.quality);
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs[0];
     if (!tab?.id) throw new Error("No active tab found");
@@ -63,12 +67,12 @@ export default defineBackground(() => {
     }
 
     if (msg.mode === "visible-area") {
-      return captureAndSave(tab, msg.format, msg.quality);
+      return captureAndSave(tab, msg.format, quality);
     }
     if (msg.mode === "selection") {
-      return captureSelection(tab, msg.format, msg.quality);
+      return captureSelection(tab, msg.format, quality);
     }
-    return captureFullPage(tab, msg.format, msg.quality);
+    return captureFullPage(tab, msg.format, quality);
   }
 
   // === Capture visible area and download directly ===
@@ -77,10 +81,12 @@ export default defineBackground(() => {
     format: ImageFormat,
     quality: number,
   ): Promise<{ type: string; filename: string }> {
+    sendProgress(20, "Capturing visible area...");
     const dataUrl = await safeCaptureVisibleTab(format, quality);
+    sendProgress(85, "Saving file...");
     const host = await getTabHostname(tab.id!);
     const filename = buildFilename(host, tab.title || "screenshot", format);
-    await chrome.downloads.download({ url: dataUrl, filename, saveAs: true });
+    await chrome.downloads.download({ url: dataUrl, filename, saveAs: false });
     return { type: "CAPTURE_COMPLETE", filename };
   }
 
@@ -91,6 +97,7 @@ export default defineBackground(() => {
     quality: number,
   ): Promise<{ type: string; filename: string }> {
     const tabId = tab.id!;
+    sendProgress(10, "Waiting for selection...");
 
     const rect = await new Promise<{
       x: number;
@@ -119,6 +126,7 @@ export default defineBackground(() => {
         .catch(reject);
     });
 
+    sendProgress(55, "Cropping selected area...");
     const dataUrl = await safeCaptureVisibleTab(format, quality);
 
     // Crop to selection
@@ -144,10 +152,11 @@ export default defineBackground(() => {
 
     const host = await getTabHostname(tabId);
     const filename = buildFilename(host, tab.title || "screenshot", format);
+    sendProgress(90, "Saving file...");
     await chrome.downloads.download({
       url: croppedDataUrl,
       filename,
-      saveAs: true,
+      saveAs: false,
     });
     return { type: "CAPTURE_COMPLETE", filename };
   }
@@ -258,6 +267,7 @@ export default defineBackground(() => {
   ): Promise<{ type: string; filename: string }> {
     const tabId = tab.id!;
 
+    sendProgress(5, "Reading page size...");
     const [infoResult] = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
@@ -316,7 +326,15 @@ export default defineBackground(() => {
       throw new Error(`Too many tiles needed (${scrollPositions.length})`);
     }
 
+    sendProgress(10, "Preparing lazy content...");
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: injectWarmup,
+      args: [info.totalHeight, info.viewportHeight],
+    });
+
     // Prepare page (hide fixed elements, force instant scroll)
+    sendProgress(18, "Preparing page...");
     await chrome.scripting.executeScript({
       target: { tabId },
       func: injectPrepare,
@@ -329,11 +347,67 @@ export default defineBackground(() => {
     }> = [];
 
     try {
-      for (const targetY of scrollPositions) {
+      for (let index = 0; index < scrollPositions.length; index++) {
+        const targetY = scrollPositions[index];
         const [scrollResult] = await chrome.scripting.executeScript({
           target: { tabId },
-          func: (y: number) => {
+          func: async (y: number) => {
             window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+
+            const fontReady = (document as any).fonts?.ready;
+            if (fontReady?.then) {
+              await Promise.race([
+                fontReady.catch(() => undefined),
+                new Promise((resolve) => setTimeout(resolve, 500)),
+              ]);
+            }
+
+            const visibleImages = Array.from(document.images)
+              .filter((img) => {
+                const rect = img.getBoundingClientRect();
+                return (
+                  rect.bottom >= 0 &&
+                  rect.top <= window.innerHeight &&
+                  rect.width > 0 &&
+                  rect.height > 0 &&
+                  !img.complete
+                );
+              })
+              .slice(0, 30);
+            if (visibleImages.length > 0) {
+              await Promise.race([
+                Promise.allSettled(
+                  visibleImages.map((img) =>
+                    img.decode ? img.decode().catch(() => undefined) : Promise.resolve(),
+                  ),
+                ),
+                new Promise((resolve) => setTimeout(resolve, 700)),
+              ]);
+            }
+
+            await new Promise<void>((resolve) => {
+              let done = false;
+              let timer = window.setTimeout(finish, 250);
+              const observer = new MutationObserver(() => {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(finish, 250);
+              });
+              function finish() {
+                if (done) return;
+                done = true;
+                observer.disconnect();
+                resolve();
+              }
+              observer.observe(document.documentElement, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+              });
+              window.setTimeout(finish, 900);
+            });
+
             return { scrollX: window.scrollX, scrollY: window.scrollY };
           },
           args: [targetY],
@@ -342,19 +416,25 @@ export default defineBackground(() => {
         const pos = scrollResult.result as { scrollX: number; scrollY: number };
         await sleep(CAPTURE_WAIT);
 
+        sendProgress(
+          20 + Math.round(((index + 1) / scrollPositions.length) * 60),
+          `Capturing section ${index + 1}/${scrollPositions.length}...`,
+        );
         const dataUrl = await safeCaptureVisibleTab(format, quality);
         captures.push({ dataUrl, scrollX: pos.scrollX, scrollY: pos.scrollY });
       }
 
       // Stitch tiles
+      sendProgress(85, "Stitching screenshot...");
       const stitched = await stitchTiles(captures, info, format, quality);
 
       const host = await getTabHostname(tabId);
       const filename = buildFilename(host, tab.title || "screenshot", format);
+      sendProgress(94, "Saving file...");
       await chrome.downloads.download({
         url: stitched,
         filename,
-        saveAs: true,
+        saveAs: false,
       });
       return { type: "CAPTURE_COMPLETE", filename };
     } finally {
@@ -396,6 +476,7 @@ export default defineBackground(() => {
   ): Promise<string> {
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
+        await waitForCaptureSlot();
         const dataUrl = await chrome.tabs.captureVisibleTab({
           format,
           quality: format === "jpeg" ? quality : undefined,
@@ -404,7 +485,7 @@ export default defineBackground(() => {
         return dataUrl;
       } catch (err) {
         if (attempt >= retries) throw err;
-        await sleep(200);
+        await sleep(MIN_CAPTURE_INTERVAL_MS * (attempt + 1));
       }
     }
     throw new Error("captureVisibleTab failed after retries");
@@ -428,19 +509,40 @@ export default defineBackground(() => {
     const scale = firstBitmap.width / info.viewportWidth;
     firstBitmap.close();
 
-    const canvasW = Math.round(info.totalWidth * scale);
+    const canvasW = Math.round(info.viewportWidth * scale);
     const canvasH = Math.round(info.totalHeight * scale);
     const canvas = new OffscreenCanvas(canvasW, canvasH);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("OffscreenCanvas 2D context failed");
 
-    for (const capture of captures) {
+    const orderedCaptures = [...captures]
+      .sort((a, b) => a.scrollY - b.scrollY)
+      .filter((capture, index, arr) => index === 0 || capture.scrollY > arr[index - 1].scrollY);
+
+    for (let index = 0; index < orderedCaptures.length; index++) {
+      const capture = orderedCaptures[index];
       const blob = await (await fetch(capture.dataUrl)).blob();
       const bitmap = await createImageBitmap(blob);
+      const nextScrollY = orderedCaptures[index + 1]?.scrollY ?? info.totalHeight;
+      const segmentCssHeight = Math.max(
+        0,
+        Math.min(info.viewportHeight, nextScrollY - capture.scrollY, info.totalHeight - capture.scrollY),
+      );
+      const sourceHeight = Math.round(segmentCssHeight * scale);
+      if (sourceHeight <= 0) {
+        bitmap.close();
+        continue;
+      }
       ctx.drawImage(
         bitmap,
+        0,
+        0,
+        Math.min(bitmap.width, canvasW),
+        Math.min(sourceHeight, bitmap.height),
         Math.round(capture.scrollX * scale),
         Math.round(capture.scrollY * scale),
+        Math.min(bitmap.width, canvasW),
+        Math.min(sourceHeight, bitmap.height),
       );
       bitmap.close();
     }
@@ -498,6 +600,25 @@ export default defineBackground(() => {
     w.__ssHidden = hidden;
   }
 
+  async function injectWarmup(totalHeight: number, viewportHeight: number) {
+    const originalY = window.scrollY;
+    const step = Math.max(300, Math.floor(viewportHeight * 0.85));
+    const positions: number[] = [];
+    for (let y = 0; y < totalHeight; y += step) {
+      positions.push(Math.min(y, Math.max(0, totalHeight - viewportHeight)));
+    }
+    positions.push(Math.max(0, totalHeight - viewportHeight));
+
+    for (const y of [...new Set(positions)]) {
+      window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+
+    window.scrollTo({ top: originalY, behavior: "instant" as ScrollBehavior });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
   async function getTabHostname(tabId: number): Promise<string> {
     try {
       const [result] = await chrome.scripting.executeScript({
@@ -523,5 +644,30 @@ export default defineBackground(() => {
 
   function sleep(ms: number): Promise<void> {
     return new Promise((r) => setTimeout(r, ms));
+  }
+
+  async function waitForCaptureSlot(): Promise<void> {
+    const now = Date.now();
+    const waitMs = Math.max(0, MIN_CAPTURE_INTERVAL_MS - (now - lastCaptureVisibleTabAt));
+    if (waitMs > 0) await sleep(waitMs);
+    lastCaptureVisibleTabAt = Date.now();
+  }
+
+  function clampQuality(quality: number): number {
+    if (!Number.isFinite(quality)) return 100;
+    return Math.max(1, Math.min(100, Math.round(quality)));
+  }
+
+  function sendProgress(percent: number, text: string): void {
+    chrome.runtime
+      .sendMessage({
+        type: "CAPTURE_PROGRESS",
+        current: Math.max(0, Math.min(100, percent)),
+        total: 100,
+        text,
+      })
+      .catch(() => {
+        /* popup may be closed */
+      });
   }
 });

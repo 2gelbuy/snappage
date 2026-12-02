@@ -1,19 +1,6 @@
 import { defineConfig } from "wxt";
 
 export default defineConfig({
-  vite: () => ({
-    build: {
-      rollupOptions: {
-        external: ["html2canvas"],
-      },
-    },
-    resolve: {
-      alias: {
-        // Stub out html2canvas — jsPDF imports it for .html() method we don't use
-        html2canvas: "data:text/javascript,export default null",
-      },
-    },
-  }),
   modules: ["@wxt-dev/auto-icons"],
   autoIcons: {
     baseIconPath: "assets/icons/icon.svg",
@@ -28,6 +15,7 @@ export default defineConfig({
     name: "SnapPage - Full Page Screenshot & Capture",
     description:
       "Capture full-page, visible-area, or selected-region screenshots locally. Save PNG/JPG with smart names. No account or analytics.",
+    homepage_url: "https://konabayev.com/snappage/",
     browser_specific_settings: {
       gecko: {
         id: "snappage@konabayev.com",

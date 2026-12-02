@@ -1,7 +1,7 @@
 # Project Status
 
 > Auto-updated. Read this before starting any work.
-> Last updated: 2026-04-26 11:58
+> Last updated: 2026-05-15 18:17 +05
 
 ## Goal
 
@@ -9,9 +9,13 @@ Build SnapPage as a privacy-first Chrome extension for local full-page, visible-
 
 ## In Progress
 
-- Chrome Web Store rejection recovery for v0.2.0 is complete.
-- v0.2.1 is uploaded and resubmitted to Chrome Web Store review.
-- Firefox AMO v0.2.1 is submitted and awaiting AMO approval.
+- Chrome Web Store rejection recovery for v0.2.0 is complete and v0.2.1 is public in CWS.
+- Firefox AMO v0.2.1 is public, but public metrics still show 0 daily users / 0 weekly downloads.
+- Microsoft Edge product is tracked from MiranaApps and remains under review/monitoring.
+- Full product audit completed on 2026-04-27 after uninstall feedback reported broken/missing screenshot content. Audit file: `AUDIT_2026-04-27.md`.
+- 2026-05-08 refresh: regenerated `.output/snappage-extension-0.2.1-firefox.zip` and `.output/snappage-extension-0.2.1-sources.zip`; MiranaApps multi-store readiness now reports Firefox-ready `6/6`.
+- 2026-05-08 growth pass: added an install-time first-run welcome page and replaced both CWS promo tiles with exact-text capture-focused assets.
+- 2026-05-15 store-link consistency fix: added `homepage_url: "https://konabayev.com/snappage/"` to `wxt.config.ts` so future Chrome/Firefox/Edge packages carry the product landing URL in the generated manifest.
 
 ## Done
 
@@ -42,20 +46,44 @@ Build SnapPage as a privacy-first Chrome extension for local full-page, visible-
   - Built `.output/snappage-extension-0.2.1-firefox.zip` plus source package for AMO readiness.
   - Submitted Firefox AMO listed version with `web-ext sign`; AMO version URL: `https://addons.mozilla.org/en-US/developers/addon/snappage-full-page-screenshot-/versions/6235748`.
   - Saved local `FIREFOX_EXTENSION_ID=snappage-full-page-screenshot-` in `.env.submit` for future automated AMO updates.
+- **Reliability audit response started (2026-04-27):**
+  - Consulted a multi-agent review plus Claude Code before implementation.
+  - Added a 600ms `captureVisibleTab` cadence guard to respect Chrome's documented 2 calls/second limit.
+  - Added JPEG quality clamping, lazy-content warmup, per-tile image/font/mutation settling, non-overlap stitch cropping, and real popup progress messages.
+  - Popup success now shows the saved filename and keeps quick actions visible.
+  - After user approval, removed orphaned editor/PDF/OCR implementation files and stale `test-extension.mjs` harness that expected unshipped behavior.
+  - Removed unused runtime dependencies `jspdf` and `tesseract.js` from `package.json`.
+  - Replaced stale CWS screenshots with MVP-only assets: full-page capture, visible-area capture, selected-region capture, smart local downloads, and privacy-first permissions.
+  - Updated `STORE_LISTING.md` screenshot plan to forbid editor/PDF/OCR/auto-redaction/competitor-comparison screenshots until those features are actually connected and tested.
+  - Verification after the pass: `npm run compile` passed, `npm run build` passed with Chrome MV3 total size 50.97 kB, and `npm run zip` produced `.output/snappage-extension-0.2.1-chrome.zip` at 20.8 kB.
+  - Added `npm run smoke` via `scripts/smoke-mvp.mjs`. The smoke test uses a temporary `.output/smoke-extension` copy with `<all_urls>` host permission only for automation, because regular `activeTab` permission is granted only by real browser action/user gesture. The production `.output/chrome-mv3/manifest.json` remains unchanged.
+  - Current verification: `npm run compile` passed, `npm run build` passed, `npm run smoke` passed, and `npm run zip` passed. Rebuilt Chrome zip remains `.output/snappage-extension-0.2.1-chrome.zip` at 20.8 kB.
+  - Generated a new SnapPage visual concept with Codex built-in `image_gen`, copied it into `store/generated/`, derived CWS promo tiles in `store/promo/`, added a generated brand hero screenshot, and updated the production icon SVG.
+  - Re-verified after icon/promo update: `npm run compile`, `npm run build`, `npm run smoke`, and `npm run zip` passed. Rebuilt Chrome zip is `.output/snappage-extension-0.2.1-chrome.zip` at 31.75 kB due the more detailed icon pack.
+  - Attempted Chrome Web Store upload through `scripts/publish.sh --chrome`; OAuth/token succeeded, but CWS rejected upload with `ITEM_NOT_UPDATABLE` because item `mpgnpajldjibfcaiainoilfdbpconncg` is currently in pending review / ready-to-publish / deleted state. The new zip is ready locally but cannot replace the pending review package via API right now.
+  - Attempted dashboard cancellation/withdrawal through Playwright on 2026-04-27. Saved Google auth state had expired; browser stayed on Google account chooser for 10 minutes and did not reach the CWS dashboard, so no cancellation was performed.
+  - User confirmed there is no available way to cancel the current pending CWS review. Decision: keep waiting for the current review outcome and upload the prepared fixed package immediately after CWS allows updates again.
+- **Blue Argon rejection response (2026-04-27):**
+  - Chrome Web Store rejected the previously submitted package for MV3 remote hosted code, specifically `chunks/jspdf.es.min-MbjE_51C.js` referencing `https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.1.1/pdfobject.min.js`.
+  - Confirmed the stale offending code was from old generated output/package content, not the current Chrome MV3 source after the reliability/truthfulness pass.
+  - Removed the obsolete `html2canvas`/`data:text/javascript` Vite stub from `wxt.config.ts`; it was only needed by the old `jspdf` path and is no longer appropriate.
+  - Added `npm run audit:remote-code` via `scripts/audit-mv3-package.mjs` to scan production MV3 output for `cdnjs`, `pdfobject`, `jspdf`, `tesseract.js`, `data:text/javascript`, `importScripts`, `eval`, and `new Function`.
+  - Cleaned generated `.output` artifacts, rebuilt Chrome MV3, verified the unpacked output and the zipped package both pass the remote-code audit.
+  - Re-uploaded and published `.output/snappage-extension-0.2.1-chrome.zip` to CWS item `mpgnpajldjibfcaiainoilfdbpconncg` through `C:\Projects\MiranaApps\scripts\publish.sh --chrome`; CWS API returned upload `SUCCESS` and publish status `OK`.
+- **Growth pass verification (2026-05-08):** `npm run compile`, `npm run build`, and `npm run audit:remote-code` passed. `npm run smoke` is blocked in WSL by missing Chromium system library `libnspr4.so`; Playwright Chromium is installed, but `sudo` is not available to install OS deps.
 
 ## Next Up
 
-1. Monitor CWS review for v0.2.1; if approved, replace coming-soon CTAs on konabayev.com with the public install link.
-2. Monitor AMO review for version `6235748`.
-3. Create the first Microsoft Edge Add-ons product in Partner Center to obtain `EDGE_PRODUCT_ID`; API automation can handle updates after that.
-4. Build editor/PDF/OCR only after the capture MVP is approved, then update copy and screenshots.
+1. Monitor public CWS/AMO/Edge metrics; current public store usage is still effectively zero/hidden.
+2. Improve first-run activation if private CWS continues to show installs but 0 weekly active users; next measure whether the new welcome page improves WAU.
+3. Build editor/PDF/OCR only after the capture MVP has retention, then update copy and screenshots.
 
 ## Key Decisions
 
 - **Framework:** WXT 0.20.20 (Manifest V3)
 - **Architecture:** Programmatic injection, offscreen canvas stitching, typed messages
 - **Security:** Explicit CSP, sender validation, filename sanitization, 30K px limit, dev-only logging
-- **Monetization:** Keep free MVP until approval and traction; revisit paid editor/OCR after core listing is live.
+- **Monetization:** Keep the MVP free until the portfolio has at least 100 meaningful users; revisit paid editor/OCR only after traction, not during the current activation push.
 - **Privacy-first:** No analytics, telemetry, remote AI, or screenshot uploads during normal use.
 - **Positioning:** "The Privacy-First Smart Screenshot Tool"
 

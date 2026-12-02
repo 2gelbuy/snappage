@@ -55,11 +55,22 @@ English
 
 ## Screenshot Plan
 
-1. Full-page capture selected in the popup
-2. Visible-area capture with PNG/JPEG format controls
-3. Selected-region capture overlay on a real webpage
-4. Saved screenshot result in Downloads
-5. Privacy/local-only explanation with permission rationale
+0. `store/screenshots/00-generated-brand-hero.png` — generated brand/promo concept from Codex `image_gen`, for optional dashboard/promotional use only
+1. `store/screenshots/01-full-page-capture.png` — full-page capture selected in the popup
+2. `store/screenshots/02-visible-area-capture.png` — visible-area capture with PNG/JPEG format controls
+3. `store/screenshots/03-selected-region-capture.png` — selected-region capture overlay
+4. `store/screenshots/04-smart-local-downloads.png` — smart local filename/download behavior
+5. `store/screenshots/05-privacy-first.png` — privacy/local-only explanation with exact permission rationale
+
+## Promo / Brand Assets
+
+- `store/generated/snappage-imagegen-2026-04-27.png` — original Codex `image_gen` output copied into the repo
+- `store/promo/small-promo-440x280.png` — Chrome Web Store small promo tile
+- `store/promo/marquee-1400x560.png` — optional Chrome Web Store marquee promo tile
+- `store/brand/snappage-generated-logo-concept-512.png` — generated logo concept reference
+- `assets/icons/icon.svg` — production extension icon source used by WXT auto-icons
+
+Do not use editor, PDF, OCR, auto-redaction, or competitor-comparison screenshots until those features are connected, tested, and reflected in the live listing copy.
 
 ## Tags/Keywords
 

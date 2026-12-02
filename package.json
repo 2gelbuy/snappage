@@ -11,6 +11,8 @@
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "compile": "tsc --noEmit",
+    "smoke": "node scripts/smoke-mvp.mjs",
+    "audit:remote-code": "node scripts/audit-mv3-package.mjs .output/chrome-mv3",
     "postinstall": "wxt prepare",
     "prepare": "husky",
     "format": "prettier . --write",
@@ -27,10 +29,7 @@
     "typescript": "^5.0.0",
     "wxt": "^0.20.13"
   },
-  "dependencies": {
-    "jspdf": "^4.2.1",
-    "tesseract.js": "^7.0.0"
-  },
+  "dependencies": {},
   "lint-staged": {
     "*.{js,mjs,ts,tsx,astro,css,md,json,html}": "prettier --write"
   }

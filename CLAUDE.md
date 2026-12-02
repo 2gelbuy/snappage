@@ -10,7 +10,7 @@ Root Claude rules apply first. These local notes only add project-specific conte
 # SnapPage — Full Page Screenshot Chrome Extension
 
 > Part of Mirana Apps portfolio. Parent: /home/tugelbay/Projects/MiranaApps/CLAUDE.md
-> CWS knowledge: /mnt/c/Brain/Knowledge/cws-unified.md
+> CWS knowledge: /home/tugelbay/Projects/Brain/Knowledge/cws-unified.md
 
 ## This Extension
 
@@ -67,7 +67,7 @@ Root Claude rules apply first. These local notes only add project-specific conte
 
 ## CWS Publish via API (NEVER manual dashboard)
 
-Upload + publish = 2 API calls. See /mnt/c/Brain/Knowledge/cws-unified.md for commands.
+Upload + publish = 2 API calls. See /home/tugelbay/Projects/Brain/Knowledge/cws-unified.md for commands.
 Credentials: /home/tugelbay/Projects/MiranaApps/.env.shared
 
 ## Session Context
