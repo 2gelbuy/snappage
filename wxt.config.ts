@@ -25,9 +25,9 @@ export default defineConfig({
     action: {
       default_title: "SnapPage — Screenshot",
     },
-    name: "Full Page Screenshot + URL & Date - SnapPage",
+    name: "Full Page Screenshot with URL, Date & Time",
     description:
-      "Full-page, visible-area or selected-region screenshots with an optional URL and date stamp. Saved locally as PNG/JPG, no account.",
+      "Full-page, visible-area or region screenshots with an optional URL and timestamp band. Saved locally as PNG/JPG, no account.",
     browser_specific_settings: {
       gecko: {
         id: "snappage@konabayev.com",
