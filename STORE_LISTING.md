@@ -2,11 +2,11 @@
 
 ## Extension Name (max 45 chars)
 
-Full Page Screenshot + URL & Date - SnapPage
+Full Page Screenshot with URL, Date & Time
 
 ## Short Description (max 132 chars)
 
-Full-page, visible-area or selected-region screenshots with an optional URL and date stamp. Saved locally as PNG/JPG, no account.
+Full-page, visible-area or region screenshots with an optional URL and timestamp band. Saved locally as PNG/JPG, no account.
 
 ## Detailed Description
 
@@ -14,7 +14,7 @@ SnapPage is a lightweight Chrome screenshot extension for saving web pages quick
 
 Use it when you need to capture a whole page, the visible area, or a specific region and save the result as a local PNG or JPEG file.
 
-Need to show where and when a screenshot was taken? Turn on "Stamp URL & date" in the popup. SnapPage adds a slim band above the image with the page address and the capture time with your UTC offset, so a screenshot in a report, QA ticket or SEO audit shows which page it came from and when. Logins in the address are removed, and the stamp is drawn locally.
+Need to show where and when a screenshot was taken? Turn on "Stamp URL & date" in the popup. SnapPage adds a slim band above the image with the page address and the capture time with your UTC offset, so a screenshot in a report, QA ticket or SEO audit shows which page it came from and when. It turns SnapPage into a full page screenshot tool with URL, date and time on every capture: useful as evidence, for bug reports and for before-and-after checks. Logins in the address are removed, and the stamp is drawn locally.
 
 What SnapPage does:
 
